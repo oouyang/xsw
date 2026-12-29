@@ -2014,7 +2014,7 @@ class GameValidator:
             "tpwa_youbike": GameValidator.validate_tpwa,
             "tpwa_weather": GameValidator.validate_tpwa,
             "tpwa_stock": GameValidator.validate_tpwa,
-            "tpwa_octile": GameValidator.validate_tpwa,
+            "game_octile": GameValidator.validate_tpwa,
         }
 
         validator = validators.get(game_id)
@@ -4781,7 +4781,7 @@ def get_analytics(game_id: Optional[str] = None):
         abandon = {}
         ev_rows = (
             session.query(GameScore.game_data)
-            .filter(GameScore.game_id == "tpwa_octile", GameScore.id > 11803)
+            .filter(GameScore.game_id == "game_octile", GameScore.id > 11803)
             .all()
         )
         for (gd,) in ev_rows:

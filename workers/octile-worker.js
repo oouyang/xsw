@@ -1145,8 +1145,8 @@ async function handleEventSubmission(request, env, ctx) {
 
     // Transform to unified score format (Fix #1: namespaced game_id)
     const scorePayload = {
-      game_id: 'tpwa_' + body.app_id,
-      client_type: 'transport-pwa',
+      game_id: body.app_id === 'octile' ? 'game_octile' : 'tpwa_' + body.app_id,
+      client_type: body.app_id === 'octile' ? 'game' : 'transport-pwa',
       browser_uuid: effectiveUUID, // Worker-controlled, not client
       submission_id: body.submission_id || crypto.randomUUID(),
       score_value: 0,
