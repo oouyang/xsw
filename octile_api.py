@@ -1369,7 +1369,9 @@ class ScoreSubmitRequest(BaseModel):
     moves: Optional[str] = None  # base-92 encoded move log (2 chars per placement)
     data_version: Optional[str] = None  # client puzzle data version for compat check
     timestamp_utc: Optional[str] = None  # legacy, default to server time
-    daily_challenge: Optional[bool] = None  # true if this is a daily challenge submission
+    daily_challenge: Optional[bool] = (
+        None  # true if this is a daily challenge submission
+    )
     daily_date: Optional[str] = None  # YYYY-MM-DD date of daily challenge
 
 
@@ -2012,6 +2014,7 @@ class GameValidator:
             "tpwa_youbike": GameValidator.validate_tpwa,
             "tpwa_weather": GameValidator.validate_tpwa,
             "tpwa_stock": GameValidator.validate_tpwa,
+            "tpwa_octile": GameValidator.validate_tpwa,
         }
 
         validator = validators.get(game_id)
@@ -5498,9 +5501,10 @@ def get_daily_challenge_scoreboard(
                 func.lower(
                     func.coalesce(
                         func.json_extract(GameScore.game_data, "$.daily_challenge"),
-                        "false"
+                        "false",
                     )
-                ) == "true",
+                )
+                == "true",
                 # Date: prevent cross-date contamination
                 func.json_extract(GameScore.game_data, "$.daily_date") == date,
                 GameScore.created_at >= target_date,
@@ -5518,7 +5522,9 @@ def get_daily_challenge_scoreboard(
                 (GameScore.browser_uuid == best_sub.c.browser_uuid)
                 & (GameScore.score_value == best_sub.c.best_time)
                 & (
-                    func.json_extract(GameScore.game_data, "$.puzzle_number").cast(Integer)
+                    func.json_extract(GameScore.game_data, "$.puzzle_number").cast(
+                        Integer
+                    )
                     == puzzle_number
                 ),
             )
@@ -5528,9 +5534,10 @@ def get_daily_challenge_scoreboard(
                 func.lower(
                     func.coalesce(
                         func.json_extract(GameScore.game_data, "$.daily_challenge"),
-                        "false"
+                        "false",
                     )
-                ) == "true",
+                )
+                == "true",
                 # Date: prevent cross-date contamination
                 func.json_extract(GameScore.game_data, "$.daily_date") == date,
                 GameScore.created_at >= target_date,

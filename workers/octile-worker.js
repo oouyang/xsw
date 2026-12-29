@@ -1114,6 +1114,26 @@ async function handleEventSubmission(request, env, ctx) {
         "Missing required fields: app_id, event_type, event_name");
     }
 
+    // --- Event shape guard (backend trusts HMAC; validation lives here) ---
+    const ALLOWED_EVENT_APPS = new Set(["bus","etf","rail","thsr","mrt","oil","earthquake","youbike","weather","stock","octile"]);
+    if (!ALLOWED_EVENT_APPS.has(body.app_id)) {
+      return errorResponse(ctx, 400, "Unknown app_id");
+    }
+    if (body.app_id === "octile") {
+      if (!["level_start", "level_abandon"].includes(body.event_name)) {
+        return errorResponse(ctx, 400, "Unknown event_name");
+      }
+      const pr = (body.event_props && typeof body.event_props === "object") ? body.event_props : {};
+      const intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+      body.event_props = {
+        level: ["easy","medium","hard","hell"].includes(pr.level) ? pr.level : null,
+        slot: intIn(pr.slot, 1, 20000),
+        puzzle_number: intIn(pr.puzzle_number, 0, 1000000),
+        elapsed_sec: intIn(pr.elapsed_sec, 0, 86400),
+        moves: intIn(pr.moves, 0, 100000),
+      };
+    }
+
     // Worker's cookie UUID is authoritative (prevents identity spoofing)
     // Fallback hierarchy: cookie (trustworthy) > client (migration) > random (new session)
     const effectiveUUID = ctx.cookieUUID || body.browser_uuid || crypto.randomUUID();
