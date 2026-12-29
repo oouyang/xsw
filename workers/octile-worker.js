@@ -1128,7 +1128,7 @@ async function handleEventSubmission(request, env, ctx) {
       const pr = (body.event_props && typeof body.event_props === "object") ? body.event_props : {};
       const intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : null;
       body.event_props = {
-        level: ["easy","medium","hard","hell"].includes(pr.level) ? pr.level : null,
+        level: ["easy","medium","hard","hell","village"].includes(pr.level) ? pr.level : null,
         slot: intIn(pr.slot, 1, 20000),
         puzzle_number: intIn(pr.puzzle_number, 0, 1000000),
         elapsed_sec: intIn(pr.elapsed_sec, 0, 86400),
