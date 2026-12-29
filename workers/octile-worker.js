@@ -568,6 +568,8 @@ async function handleScoreSubmit(request, env, ctx, legacyBody = null) {
       elo_before: body.elo_before,
       elo_after: body.elo_after,
       elo_change: body.elo_change,
+      app_version_code: Number.isInteger(body.app_version_code) ? body.app_version_code : null,
+      native_version_code: Number.isInteger(body.native_version_code) ? body.native_version_code : null,
     },
     client_timestamp: body.timestamp_utc || new Date().toISOString(),
   };
@@ -1131,6 +1133,7 @@ async function handleEventSubmission(request, env, ctx) {
         puzzle_number: intIn(pr.puzzle_number, 0, 1000000),
         elapsed_sec: intIn(pr.elapsed_sec, 0, 86400),
         moves: intIn(pr.moves, 0, 100000),
+        ota_version: intIn(pr.ota_version, 0, 100000),
       };
     }
 
