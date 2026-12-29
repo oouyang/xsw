@@ -4689,6 +4689,9 @@ def get_analytics(game_id: Optional[str] = None):
                 GameScore.user_agent,
                 GameScore.country,
                 GameScore.city,
+                GameScore.platform,
+                GameScore.ota_version,
+                GameScore.game_data,
                 last_seen_subq.c.last_seen,
             )
             .join(
@@ -4708,6 +4711,8 @@ def get_analytics(game_id: Optional[str] = None):
         browser_counts = {}
         country_counts = {}
         city_counts = {}
+        reported_counts = {}
+        ota_counts = {}
         players = []
 
         for row in subq:
@@ -4723,8 +4728,29 @@ def get_analytics(game_id: Optional[str] = None):
             country_counts[country] = country_counts.get(country, 0) + 1
             city_counts[city] = city_counts.get(city, 0) + 1
 
+            gd = row.game_data
+            if isinstance(gd, str):
+                try:
+                    gd = json.loads(gd)
+                except Exception:
+                    gd = {}
+            if not isinstance(gd, dict):
+                gd = {}
+            app_v = gd.get("app_version_code")
+            # ota/app version present = new client actually reported;
+            # otherwise platform column is the legacy default, not truth
+            reported = row.platform or "unknown"
+            if row.ota_version is None and app_v is None:
+                reported = reported + " (legacy?)"
+            reported_counts[reported] = reported_counts.get(reported, 0) + 1
+            ota_key = str(row.ota_version) if row.ota_version is not None else "none"
+            ota_counts[ota_key] = ota_counts.get(ota_key, 0) + 1
+
             players.append(
                 {
+                    "reported_platform": reported,
+                    "ota_version": row.ota_version,
+                    "app_version_code": app_v,
                     "uuid": row.browser_uuid[:8] + "…",
                     "platform": p,
                     "os": o,
@@ -4751,7 +4777,38 @@ def get_analytics(game_id: Optional[str] = None):
             total_scores_query = total_scores_query.filter(*base_filter)
         total_scores = total_scores_query.scalar()
 
+        # Abandon funnel from telemetry events (exclude test ids <=11803)
+        abandon = {}
+        ev_rows = (
+            session.query(GameScore.game_data)
+            .filter(GameScore.game_id == "tpwa_octile", GameScore.id > 11803)
+            .all()
+        )
+        for (gd,) in ev_rows:
+            if isinstance(gd, str):
+                try:
+                    gd = json.loads(gd)
+                except Exception:
+                    continue
+            if not isinstance(gd, dict):
+                continue
+            props = gd.get("event_props") or {}
+            key = (props.get("level") or "?", props.get("slot"))
+            bucket = abandon.setdefault(key, {"starts": 0, "abandons": 0})
+            if gd.get("event_name") == "level_start":
+                bucket["starts"] += 1
+            elif gd.get("event_name") == "level_abandon":
+                bucket["abandons"] += 1
+        abandon_list = [
+            {"level": lv, "slot": slot, **v,
+             "rate": round(v["abandons"] / v["starts"] * 100, 1) if v["starts"] else None}
+            for (lv, slot), v in sorted(abandon.items(), key=lambda kv: (str(kv[0][0]), kv[0][1] or 0))
+        ]
+
         return {
+            "reported_platform": _sorted(reported_counts),
+            "ota_version": _sorted(ota_counts),
+            "abandon": abandon_list,
             "game_id": game_id or "all",
             "total_players": total_players,
             "total_scores": total_scores,

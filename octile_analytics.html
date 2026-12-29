@@ -103,18 +103,33 @@ function render(d) {
       <div class="stat-card"><div class="stat-val">${d.players_with_ua}</div><div class="stat-label">Players with UA</div></div>
     </div>
     <div class="charts">
-      <div class="chart-card"><h2>Platform</h2>${barChart(d.platform, total)}</div>
+      <div class="chart-card"><h2>Reported Platform (client)</h2>${barChart(d.reported_platform || [], total)}</div>
+      <div class="chart-card"><h2>OTA Version</h2>${barChart(d.ota_version || [], total)}</div>
+      <div class="chart-card"><h2>Platform (UA)</h2>${barChart(d.platform, total)}</div>
       <div class="chart-card"><h2>Operating System</h2>${barChart(d.os, total)}</div>
       <div class="chart-card"><h2>Browser</h2>${barChart(d.browser, total)}</div>
       <div class="chart-card"><h2>Country</h2>${barChart(d.country || [], total)}</div>
       <div class="chart-card"><h2>City (Top 10)</h2>${barChart((d.city || []).slice(0, 10), total)}</div>
     </div>
+    <div class="table-card" style="margin-bottom:24px">
+      <h2>Abandon Funnel (starts / abandons / rate)</h2>
+      <table>
+        <tr><th>Level</th><th>Slot</th><th>Starts</th><th>Abandons</th><th>Rate</th></tr>
+        ${(d.abandon || []).map(a => `<tr>
+          <td>${a.level}</td><td>${a.slot ?? '-'}</td><td>${a.starts}</td>
+          <td>${a.abandons}</td><td>${a.rate === null ? '-' : a.rate + '%'}</td>
+        </tr>`).join('') || '<tr><td colspan="5">No events yet</td></tr>'}
+      </table>
+    </div>
     <div class="table-card">
       <h2>Players (${d.players.length})</h2>
       <table>
-        <tr><th>UUID</th><th>Platform</th><th>OS</th><th>Browser</th><th>Country</th><th>City</th><th>Last Seen</th><th>User Agent</th></tr>
+        <tr><th>UUID</th><th>Reported</th><th>OTA</th><th>AppVer</th><th>Platform (UA)</th><th>OS</th><th>Browser</th><th>Country</th><th>City</th><th>Last Seen</th><th>User Agent</th></tr>
         ${d.players.map(p => `<tr>
           <td><code>${p.uuid}</code></td>
+          <td>${p.reported_platform || '-'}</td>
+          <td>${p.ota_version ?? '-'}</td>
+          <td>${p.app_version_code ?? '-'}</td>
           <td><span class="pill ${pillClass(p.platform)}">${p.platform}</span></td>
           <td>${p.os}</td>
           <td>${p.browser}</td>
