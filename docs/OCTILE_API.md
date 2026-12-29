@@ -12,6 +12,17 @@ Scoreboard API for the Octile puzzle game. Stores scores in a separate SQLite da
 | **Rate limiting** | 1 submission per UUID per 30 seconds | Prevents spam/flooding |
 | **Anomaly detection** | Flags >50 solves/hr or avg <20s over 10+ solves | Marks suspicious accounts for review (doesn't reject) |
 
+## Hosts
+
+| Host | Role |
+|------|------|
+| `app.octile.eu.cc` | Web app (GitLab Pages), not the API |
+| `api.octile.eu.cc` | Cloudflare Worker (proxy, HMAC, event guard) |
+| `opc.octile.eu.cc` | Backend origin (FastAPI + DB on opc) |
+
+Analytics dashboard: https://opc.octile.eu.cc/octile/analytics/dashboard
+(JSON: https://opc.octile.eu.cc/octile/analytics?game_id=octile)
+
 ## Endpoints
 
 | Method | Path | Description |

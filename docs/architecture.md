@@ -138,6 +138,7 @@ Developer (local / xsw repo)
 | `app.octile.eu.cc` | GitLab Pages | Web app (HTML/JS/CSS) | GitHub Actions → GitLab force-push |
 | `api.octile.eu.cc` | Cloudflare Worker | API proxy (CORS, auth, HMAC) | `wrangler deploy` |
 | `m.taleon.work.gd` | Docker (self-hosted) | Backend (FastAPI, DB, puzzle data) | `xdeploy` |
+| `opc.octile.eu.cc` | Docker on opc | Backend origin; analytics dashboard at `/octile/analytics/dashboard` | pull image + restart |
 | `packs.octile.eu.cc` | Static hosting | Pack files (release.json, .opk) | Manual / independent |
 | `mtaleon.github.io` | GitHub Pages | Legacy web app mirror | gh-pages branch |
 
