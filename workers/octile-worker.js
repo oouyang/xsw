@@ -1302,9 +1302,11 @@ async function incrementRouteMetric(metric) {
   const key = getMetricWindowKey(metric, new Date());
   const existing = await cache.match(key);
   const count = existing ? parseInt(await existing.text(), 10) || 0 : 0;
-  await cache.put(key, String(count + 1), {
-    expirationTtl: Math.ceil(METRIC_WINDOW_MS / 1000) + 30
-  });
+  
+  await cache.put(key, new Response(String(count + 1), {
+    headers: { "Cache-Control": `public, max-age=${Math.ceil(METRIC_WINDOW_MS / 1000) + 30}` }
+  }));
+
 }
 
 async function getRouteMetricCounts(metric, windows = 3) {
@@ -1377,4 +1379,3 @@ async function errorResponse(ctx, status, detail) {
     headers: { "Content-Type": "application/json" },
   }), { setCookie: false });
 }
-
