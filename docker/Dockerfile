@@ -20,7 +20,7 @@ EXPOSE 80
 # ============================================================
 # Stage 3: Python backend (target: xsw)
 # ============================================================
-FROM python:3-alpine AS xsw
+FROM python:3.13-alpine AS xsw
 
 ARG INDEX_URL
 ARG TRUSTED_HOST
