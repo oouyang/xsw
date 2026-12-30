@@ -2039,7 +2039,7 @@ def calc_game_rewards(game_id: str, game_data: dict, score_value: float) -> dict
         try:
             difficulty = get_puzzle_difficulty(puzzle_num)
             exp = calc_exp(difficulty, score_value)
-            return {"exp": exp, "diamonds": 1, "coins": exp}
+            return {"exp": exp, "diamonds": 0, "coins": exp}
         except Exception:
             return {"exp": 0, "diamonds": 0, "coins": 0}
 
@@ -4278,7 +4278,7 @@ def sync_push(
         prog.level_hard = max(prog.level_hard or 0, req.level_hard)
         prog.level_hell = max(prog.level_hell or 0, req.level_hell)
         prog.exp = max(prog.exp or 0, req.exp)
-        prog.diamonds = max(prog.diamonds or 0, req.diamonds)
+        prog.diamonds = req.diamonds
         prog.chapters_completed = max(
             prog.chapters_completed or 0, req.chapters_completed
         )
