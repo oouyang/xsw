@@ -4036,6 +4036,15 @@ def iap_receipt(req: IapReceiptRequest):
             or data.get("purchaseToken") != token
             or data.get("packageName") != "com.octile.app"
             or data.get("purchaseState") != 1):
+        logger.warning(
+            "iap invalid receipt: verified=%s product=%s signed_product=%s "
+            "token_match=%s package=%s state=%s",
+            bool(data), req.product_id,
+            data.get("productId") if data else None,
+            bool(data) and data.get("purchaseToken") == token,
+            data.get("packageName") if data else None,
+            data.get("purchaseState") if data else None,
+        )
         return JSONResponse(status_code=400, content={"detail": "invalid receipt"})
     session = get_session()
     try:
