@@ -2932,3 +2932,49 @@ def test_mj5_submission_integration(client, monkeypatch):
     headers = {"X-Player-UUID": "test-mj5-uuid"}
     res = client.post("/octile/scores", json=payload, headers=headers)
     assert res.status_code == 201
+
+# --- Grandfather claim (old paid players) ---
+
+def test_grandfather_claim_closed_before_free(client, monkeypatch):
+    monkeypatch.setattr(octile_api, "GRANDFATHER_CUTOFF", "")
+    resp = client.post("/octile/grandfather/claim", json={"claim_key": uuid.uuid4().hex})
+    assert resp.json() == {"status": "closed", "reason": "not_free_yet"}
+
+def test_grandfather_claim_grants_once_and_caps(client, monkeypatch):
+    monkeypatch.setattr(octile_api, "GRANDFATHER_CUTOFF", "2027-01-01")
+    monkeypatch.setattr(octile_api, "GRANDFATHER_DEADLINE", "2099-01-01")
+    key = uuid.uuid4().hex
+    r1 = client.post("/octile/grandfather/claim", json={"claim_key": key})
+    assert r1.json() == {"status": "granted", "already": False}
+    r2 = client.post("/octile/grandfather/claim", json={"claim_key": key})
+    assert r2.json() == {"status": "granted", "already": True}
+    # cap = current count -> next new claim closed
+    session = octile_api.get_session()
+    count = session.query(octile_api.OctileGrandfatherClaim).count()
+    session.close()
+    monkeypatch.setattr(octile_api, "GRANDFATHER_CLAIM_CAP", count)
+    r3 = client.post("/octile/grandfather/claim", json={"claim_key": uuid.uuid4().hex})
+    assert r3.json() == {"status": "closed", "reason": "cap"}
+
+def test_grandfather_claim_deadline(client, monkeypatch):
+    monkeypatch.setattr(octile_api, "GRANDFATHER_CUTOFF", "2020-01-01")
+    monkeypatch.setattr(octile_api, "GRANDFATHER_DEADLINE", "2020-07-01")
+    resp = client.post("/octile/grandfather/claim", json={"claim_key": uuid.uuid4().hex})
+    assert resp.json() == {"status": "closed", "reason": "deadline"}
+
+def test_auth_me_grandfather_eligible(client, monkeypatch):
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(octile_api, "GRANDFATHER_CUTOFF", "2027-01-01")
+    email = f"gf-{uuid.uuid4().hex[:8]}@example.com"
+    session = octile_api.get_session()
+    user = octile_api.OctileUser(
+        email=email, display_name="GF", created_at=datetime(2026, 6, 1, tzinfo=timezone.utc)
+    )
+    session.add(user)
+    session.commit()
+    uid = user.id
+    session.close()
+    token = octile_api._create_octile_jwt(uid, "GF", email)
+    resp = client.get("/octile/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert resp.json()["grandfather_eligible"] is True

@@ -307,6 +307,29 @@ def get_puzzle_attempts(puzzle_number: int) -> int:
 #   "v2" = themed chapters with step-ladder curves (current default)
 ORDERING_VERSION = os.environ.get("OCTILE_ORDERING", "v2")
 
+# Grandfathering old paid players after free conversion.
+# CUTOFF: free-conversion date (ISO). Accounts/installs before it are old paid.
+# DEADLINE: self-claim closes then (default cutoff + 180 days). Cap 100 claims.
+GRANDFATHER_CUTOFF = os.environ.get("OCTILE_GRANDFATHER_CUTOFF", "")
+GRANDFATHER_DEADLINE = os.environ.get("OCTILE_GRANDFATHER_DEADLINE", "")
+GRANDFATHER_CLAIM_CAP = 100
+
+def _grandfather_dates():
+    from datetime import timedelta
+
+    if not GRANDFATHER_CUTOFF:
+        return None, None
+    cutoff = datetime.fromisoformat(GRANDFATHER_CUTOFF)
+    if cutoff.tzinfo is None:
+        cutoff = cutoff.replace(tzinfo=timezone.utc)
+    if GRANDFATHER_DEADLINE:
+        deadline = datetime.fromisoformat(GRANDFATHER_DEADLINE)
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+    else:
+        deadline = cutoff + timedelta(days=180)
+    return cutoff, deadline
+
 _LEVEL_BASES: dict[int, list[int]] | None = None
 
 
@@ -798,6 +821,16 @@ class OctileMagicLink(OctileBase):
     lang = Column(String, nullable=True)  # user language at request time
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+
+class OctileGrandfatherClaim(OctileBase):
+    """Self-claimed grandfather grant (old paid player, reinstall, no proof)."""
+
+    __tablename__ = "octile_grandfather_claims"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    claim_key = Column(String, unique=True, nullable=False, index=True)
+    source = Column(String, nullable=True)  # self / email / install
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 class OctileProgress(OctileBase):
     """Server-side progress for authenticated players."""
@@ -3854,6 +3887,11 @@ def auth_me(user: dict = Depends(require_octile_auth)):
             "email": user["email"],
             "picture": db_user.picture if db_user else None,
         }
+        cutoff, _ = _grandfather_dates()
+        result["grandfather_eligible"] = bool(
+            cutoff and db_user and db_user.created_at
+            and db_user.created_at.replace(tzinfo=timezone.utc) < cutoff
+        )
         # Auto-refresh: if token is past halfway (>182 days old), issue new one
         iat = user.get("iat")
         if iat:
@@ -3873,6 +3911,40 @@ def auth_me(user: dict = Depends(require_octile_auth)):
     finally:
         session.close()
 
+
+class GrandfatherClaimRequest(BaseModel):
+    claim_key: str  # browser_uuid or email
+    source: str = "self"
+
+@octile_router.post("/grandfather/claim")
+def grandfather_claim(req: GrandfatherClaimRequest):
+    """Self-claim old-paid-player grant. No proof (honor system),
+    capped at GRANDFATHER_CLAIM_CAP and closed after deadline."""
+    cutoff, deadline = _grandfather_dates()
+    if not cutoff:
+        return {"status": "closed", "reason": "not_free_yet"}
+    if datetime.now(timezone.utc) > deadline:
+        return {"status": "closed", "reason": "deadline"}
+    key = (req.claim_key or "").strip()[:200]
+    if not key:
+        return JSONResponse(status_code=400, content={"detail": "claim_key required"})
+    session = get_session()
+    try:
+        existing = (
+            session.query(OctileGrandfatherClaim)
+            .filter(OctileGrandfatherClaim.claim_key == key)
+            .first()
+        )
+        if existing:
+            return {"status": "granted", "already": True}
+        count = session.query(OctileGrandfatherClaim).count()
+        if count >= GRANDFATHER_CLAIM_CAP:
+            return {"status": "closed", "reason": "cap"}
+        session.add(OctileGrandfatherClaim(claim_key=key, source=req.source[:20]))
+        session.commit()
+        return {"status": "granted", "already": False}
+    finally:
+        session.close()
 
 # --- Account Deletion ---
 
