@@ -1525,23 +1525,23 @@ def test_calc_exp_nightmare_medium_speed():
 def test_calc_exp_grade_tiers():
     from octile_api import calc_exp
 
-    # Medium: par=90s, 2×par=180s
-    assert calc_exp(2, 60) == 500  # ≤90s → S ×2.0 (250×2)
-    assert calc_exp(2, 90) == 500  # =90s → S ×2.0
-    assert calc_exp(2, 120) == 375  # ≤180s → A ×1.5 (250×1.5)
-    assert calc_exp(2, 180) == 375  # =180s → A ×1.5
-    assert calc_exp(2, 200) == 250  # >180s → B ×1.0
+    # Medium: par=60s, 2×par=120s (client config parTimes)
+    assert calc_exp(2, 30) == 500  # ≤60s → S ×2.0 (250×2)
+    assert calc_exp(2, 60) == 500  # =60s → S ×2.0
+    assert calc_exp(2, 90) == 375  # ≤120s → A ×1.5 (250×1.5)
+    assert calc_exp(2, 120) == 375  # =120s → A ×1.5
+    assert calc_exp(2, 121) == 250  # >120s → B ×1.0
 
 
 def test_calc_skill_grade():
     from octile_api import calc_skill_grade
 
-    # Easy: par=60s
-    assert calc_skill_grade(1, 30) == "S"  # ≤par
-    assert calc_skill_grade(1, 60) == "S"  # =par
-    assert calc_skill_grade(1, 90) == "A"  # ≤2×par
-    assert calc_skill_grade(1, 120) == "A"  # =2×par
-    assert calc_skill_grade(1, 121) == "B"  # >2×par
+    # Easy: par=30s (client config parTimes)
+    assert calc_skill_grade(1, 15) == "S"  # ≤par
+    assert calc_skill_grade(1, 30) == "S"  # =par
+    assert calc_skill_grade(1, 45) == "A"  # ≤2×par
+    assert calc_skill_grade(1, 60) == "A"  # =2×par
+    assert calc_skill_grade(1, 61) == "B"  # >2×par
 
 
 def test_submit_score_returns_exp(client):
@@ -1556,7 +1556,7 @@ def test_submit_score_returns_exp(client):
     assert resp.status_code == 201
     data = resp.json()
     assert "exp" in data
-    assert data["exp"] == 200  # easy, 30s ≤ par 60s → S grade, 100 × 2.0
+    assert data["exp"] == 200  # easy, 30s = par 30s → S grade, 100 × 2.0
     assert "diamonds" in data
     assert data["diamonds"] == 0  # backend no longer issues diamonds (IAP)
     assert "grade" in data

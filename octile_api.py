@@ -153,7 +153,7 @@ DIFFICULTY_LABELS = {1: "easy", 2: "medium", 3: "hard", 4: "hell"}
 # EXP rewards per difficulty level (aligned with client EXP_BASE)
 EXP_BASE = {1: 100, 2: 250, 3: 750, 4: 2000}
 # Par times per difficulty (seconds) — aligned with client PAR_TIMES
-PAR_TIMES = {1: 60, 2: 90, 3: 120, 4: 180}
+PAR_TIMES = {1: 30, 2: 60, 3: 90, 4: 150}  # client config parTimes (09437cd)
 
 
 def calc_skill_grade(difficulty: int, resolve_time: float) -> str:
