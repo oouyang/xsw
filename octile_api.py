@@ -3971,7 +3971,52 @@ class IapReceiptRequest(BaseModel):
     product_id: str
     purchase_token: str
     order_id: str = ""
+    signed_data: str = ""
+    signature: str = ""
     browser_uuid: str = ""
+
+def _verify_play_signature(signed_data, signature_b64):
+    # RSA PKCS#1 v1.5 + SHA1 verify against Play app public key.
+    # Pure python, no extra deps. Returns parsed dict or None.
+    import base64 as _b64
+    pub = os.environ.get("OCTILE_PLAY_PUBLIC_KEY", "").strip()
+    if not pub or not signed_data or not signature_b64:
+        return None
+    try:
+        der = _b64.b64decode(pub)
+        # Parse SubjectPublicKeyInfo: find BIT STRING, then RSAPublicKey SEQ of n, e
+        def read_len(b, i):
+            n = b[i]; i += 1
+            if n & 0x80:
+                k = n & 0x7f; n = int.from_bytes(b[i:i+k], 'big'); i += k
+            return n, i
+        def read_tlv(b, i):
+            tag = b[i]; i += 1
+            ln, i = read_len(b, i)
+            return tag, b[i:i+ln], i + ln
+        _, spki, _ = read_tlv(der, 0)
+        _, _alg, pos = read_tlv(spki, 0)
+        _, bitstr, _ = read_tlv(spki, pos)
+        _, rsaseq, _ = read_tlv(bitstr[1:], 0)
+        _, n_bytes, pos = read_tlv(rsaseq, 0)
+        _, e_bytes, _ = read_tlv(rsaseq, pos)
+        n = int.from_bytes(n_bytes, 'big'); e = int.from_bytes(e_bytes, 'big')
+        sig = int.from_bytes(_b64.b64decode(signature_b64), 'big')
+        if sig >= n:
+            return None
+        em = pow(sig, e, n).to_bytes((n.bit_length() + 7) // 8, 'big')
+        # Expected: 00 01 FF..FF 00 || DigestInfo(SHA1) || sha1(data)
+        digest = hashlib.sha1(signed_data.encode()).digest()
+        prefix = bytes.fromhex('3021300906052b0e03021a05000414')
+        tail = prefix + digest
+        if not em.startswith(b'\x00\x01') or not em.endswith(tail):
+            return None
+        pad = em[2:len(em)-len(tail)]
+        if pad[-1:] != b'\x00' or set(pad[:-1]) != {0xff}:
+            return None
+        return json.loads(signed_data)
+    except Exception:
+        return None
 
 @octile_router.post("/iap/receipt")
 def iap_receipt(req: IapReceiptRequest):
@@ -3981,6 +4026,12 @@ def iap_receipt(req: IapReceiptRequest):
     token = (req.purchase_token or "").strip()
     if not token:
         return JSONResponse(status_code=400, content={"detail": "purchase_token required"})
+    data = _verify_play_signature(req.signed_data, req.signature)
+    if (not data or data.get("productId") != req.product_id
+            or data.get("purchaseToken") != token
+            or data.get("packageName") != "com.octile.app"
+            or data.get("purchaseState") != 1):
+        return JSONResponse(status_code=400, content={"detail": "invalid receipt"})
     session = get_session()
     try:
         existing = (
