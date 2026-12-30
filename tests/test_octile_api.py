@@ -2979,14 +2979,35 @@ def test_auth_me_grandfather_eligible(client, monkeypatch):
     resp = client.get("/octile/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert resp.json()["grandfather_eligible"] is True
 
-def test_iap_receipt_grants_once(client):
+def test_iap_receipt_grants_once(client, monkeypatch):
+    import base64
+    import json as _json
+
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pub_der = key.public_key().public_bytes(
+        serialization.Encoding.DER,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    monkeypatch.setenv("OCTILE_PLAY_PUBLIC_KEY", base64.b64encode(pub_der).decode())
     token = uuid.uuid4().hex
-    r1 = client.post("/octile/iap/receipt", json={
-        "product_id": "diamonds_1000", "purchase_token": token, "browser_uuid": "u1"})
+    signed_data = _json.dumps({
+        "productId": "diamonds_1000", "purchaseToken": token,
+        "packageName": "com.octile.app", "purchaseState": 1,
+    })
+    signature = base64.b64encode(
+        key.sign(signed_data.encode(), padding.PKCS1v15(), hashes.SHA1())
+    ).decode()
+    body = {"product_id": "diamonds_1000", "purchase_token": token,
+            "signed_data": signed_data, "signature": signature, "browser_uuid": "u1"}
+    r1 = client.post("/octile/iap/receipt", json=body)
     assert r1.json() == {"status": "granted", "product_id": "diamonds_1000", "diamonds": 1000}
-    r2 = client.post("/octile/iap/receipt", json={
-        "product_id": "diamonds_1000", "purchase_token": token, "browser_uuid": "u2"})
+    r2 = client.post("/octile/iap/receipt", json=body)
     assert r2.json()["status"] == "already"
+    bad = dict(body, purchase_token=uuid.uuid4().hex)
+    assert client.post("/octile/iap/receipt", json=bad).status_code == 400
 
 def test_iap_receipt_rejects_unknown_product(client):
     resp = client.post("/octile/iap/receipt", json={
