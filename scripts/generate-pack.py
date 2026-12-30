@@ -28,8 +28,20 @@ from octile_puzzle_data import PUZZLE_DATA
 try:
     from nacl.signing import SigningKey
 except ImportError:
-    print("pip install pynacl", file=sys.stderr)
-    sys.exit(1)
+    # cryptography fallback with nacl-compatible interface
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    class _Signed:
+        def __init__(self, sig): self.signature = sig
+    class _VK:
+        def __init__(self, raw): self._raw = raw
+        def encode(self): return self._raw
+    class SigningKey:
+        def __init__(self, seed):
+            self._sk = Ed25519PrivateKey.from_private_bytes(seed)
+            self.verify_key = _VK(self._sk.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw))
+        def sign(self, msg): return _Signed(self._sk.sign(msg))
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--key", required=True, help="Path to Ed25519 private key (base64)")
@@ -121,7 +133,7 @@ release_data = {
     "updatedAt": datetime.now(timezone.utc).isoformat(),
     "current": {
         "version": version,
-        "url": f"https://app.octile.eu.cc/packs/octile-pack-{version}.opk",
+        "url": f"https://packs.octile.eu.cc/packs/octile-pack-{version}.opk",
         "sha256": sha256,
         "size": len(opk),
         "mirrors": [],
