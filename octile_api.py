@@ -3986,12 +3986,16 @@ def _verify_play_signature(signed_data, signature_b64):
         der = _b64.b64decode(pub)
         # Parse SubjectPublicKeyInfo: find BIT STRING, then RSAPublicKey SEQ of n, e
         def read_len(b, i):
-            n = b[i]; i += 1
+            n = b[i]
+            i += 1
             if n & 0x80:
-                k = n & 0x7f; n = int.from_bytes(b[i:i+k], 'big'); i += k
+                k = n & 0x7f
+                n = int.from_bytes(b[i:i+k], 'big')
+                i += k
             return n, i
         def read_tlv(b, i):
-            tag = b[i]; i += 1
+            tag = b[i]
+            i += 1
             ln, i = read_len(b, i)
             return tag, b[i:i+ln], i + ln
         _, spki, _ = read_tlv(der, 0)
@@ -4000,7 +4004,8 @@ def _verify_play_signature(signed_data, signature_b64):
         _, rsaseq, _ = read_tlv(bitstr[1:], 0)
         _, n_bytes, pos = read_tlv(rsaseq, 0)
         _, e_bytes, _ = read_tlv(rsaseq, pos)
-        n = int.from_bytes(n_bytes, 'big'); e = int.from_bytes(e_bytes, 'big')
+        n = int.from_bytes(n_bytes, 'big')
+        e = int.from_bytes(e_bytes, 'big')
         sig = int.from_bytes(_b64.b64decode(signature_b64), 'big')
         if sig >= n:
             return None
