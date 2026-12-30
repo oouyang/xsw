@@ -4358,11 +4358,11 @@ def sync_pull(user: dict = Depends(require_octile_auth)):
         if not prog:
             return {"status": "empty"}
 
-        # Compute authoritative EXP/diamonds from score records
+        # Compute authoritative EXP from score records
+        # (diamonds: client ledger snapshot in progress, score rows no longer issue)
         score_totals = (
             session.query(
                 func.sum(GameScore.exp).label("total_exp"),
-                func.sum(GameScore.diamonds).label("total_diamonds"),
             )
             .filter(
                 GameScore.game_id == "octile",
@@ -4372,12 +4372,10 @@ def sync_pull(user: dict = Depends(require_octile_auth)):
             .first()
         )
         score_exp = (score_totals.total_exp or 0) if score_totals else 0
-        score_diamonds = (score_totals.total_diamonds or 0) if score_totals else 0
 
         return {
             "status": "ok",
             "score_exp": score_exp,
-            "score_diamonds": score_diamonds,
             "progress": {
                 "level_easy": prog.level_easy or 0,
                 "level_medium": prog.level_medium or 0,
