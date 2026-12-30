@@ -2549,7 +2549,7 @@ async def submit_score(request: Request):
         # Server-authoritative reward calculation
         difficulty = get_puzzle_difficulty(body.puzzle_number)
         exp = calc_exp(difficulty, body.resolve_time)
-        diamonds = 1  # 1 diamond per puzzle solved
+        diamonds = 0  # backend no longer issues diamonds (IAP, client ledger)
         if flagged:
             exp = 0
             diamonds = 0

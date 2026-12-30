@@ -1558,7 +1558,7 @@ def test_submit_score_returns_exp(client):
     assert "exp" in data
     assert data["exp"] == 200  # easy, 30s ≤ par 60s → S grade, 100 × 2.0
     assert "diamonds" in data
-    assert data["diamonds"] == 1
+    assert data["diamonds"] == 0  # backend no longer issues diamonds (IAP)
     assert "grade" in data
     assert data["grade"] == "S"
     # Legacy coins field still present and equals exp
@@ -1940,7 +1940,7 @@ def test_sync_merge_max(client):
             "level_easy": 150,  # lower — should keep 200
             "level_medium": 200,  # higher — should update to 200
             "exp": 6000,  # lower — should keep 8000
-            "diamonds": 700,  # higher — should update to 700
+            "diamonds": 300,  # lower (spent) — snapshot overwrite
             "achievements": ["streak_7"],  # new — should union
             "months": [2, 3],  # new month 3 — should union
             "streak_count": 12,  # higher
@@ -1955,7 +1955,7 @@ def test_sync_merge_max(client):
     assert p["level_easy"] == 200  # kept higher
     assert p["level_medium"] == 200  # updated
     assert p["exp"] == 8000  # kept higher
-    assert p["diamonds"] == 700  # updated
+    assert p["diamonds"] == 300  # overwritten, not MAX
     assert sorted(p["achievements"]) == ["speed_30", "streak_7"]  # union
     assert sorted(p["months"]) == [1, 2, 3]  # union
     assert p["streak_count"] == 12  # updated
