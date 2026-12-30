@@ -2978,3 +2978,17 @@ def test_auth_me_grandfather_eligible(client, monkeypatch):
     token = octile_api._create_octile_jwt(uid, "GF", email)
     resp = client.get("/octile/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert resp.json()["grandfather_eligible"] is True
+
+def test_iap_receipt_grants_once(client):
+    token = uuid.uuid4().hex
+    r1 = client.post("/octile/iap/receipt", json={
+        "product_id": "diamonds_1000", "purchase_token": token, "browser_uuid": "u1"})
+    assert r1.json() == {"status": "granted", "product_id": "diamonds_1000", "diamonds": 1000}
+    r2 = client.post("/octile/iap/receipt", json={
+        "product_id": "diamonds_1000", "purchase_token": token, "browser_uuid": "u2"})
+    assert r2.json()["status"] == "already"
+
+def test_iap_receipt_rejects_unknown_product(client):
+    resp = client.post("/octile/iap/receipt", json={
+        "product_id": "diamonds_99999", "purchase_token": uuid.uuid4().hex})
+    assert resp.status_code == 400

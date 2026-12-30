@@ -832,6 +832,27 @@ class OctileGrandfatherClaim(OctileBase):
     source = Column(String, nullable=True)  # self / email / install
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+class OctilePurchase(OctileBase):
+    """IAP receipt record. purchase_token unique = replay protection.
+    verified=0 until Google Play Developer API check is wired."""
+
+    __tablename__ = "octile_purchases"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    purchase_token = Column(String, unique=True, nullable=False, index=True)
+    product_id = Column(String, nullable=False, index=True)
+    order_id = Column(String, nullable=True)
+    browser_uuid = Column(String, nullable=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    diamonds = Column(Integer, default=0)  # granted amount for diamond packs
+    verified = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+IAP_PRODUCTS = {
+    "world_medium": 0, "world_hard": 0, "world_hell": 0, "world_all": 0,
+    "diamonds_300": 300, "diamonds_1000": 1000, "diamonds_3600": 3600,
+}
+
 class OctileProgress(OctileBase):
     """Server-side progress for authenticated players."""
 
@@ -3943,6 +3964,41 @@ def grandfather_claim(req: GrandfatherClaimRequest):
         session.add(OctileGrandfatherClaim(claim_key=key, source=req.source[:20]))
         session.commit()
         return {"status": "granted", "already": False}
+    finally:
+        session.close()
+
+class IapReceiptRequest(BaseModel):
+    product_id: str
+    purchase_token: str
+    order_id: str = ""
+    browser_uuid: str = ""
+
+@octile_router.post("/iap/receipt")
+def iap_receipt(req: IapReceiptRequest):
+    """Record an IAP purchase. Same token twice = already granted, no double diamonds."""
+    if req.product_id not in IAP_PRODUCTS:
+        return JSONResponse(status_code=400, content={"detail": "unknown product"})
+    token = (req.purchase_token or "").strip()
+    if not token:
+        return JSONResponse(status_code=400, content={"detail": "purchase_token required"})
+    session = get_session()
+    try:
+        existing = (
+            session.query(OctilePurchase)
+            .filter(OctilePurchase.purchase_token == token)
+            .first()
+        )
+        if existing:
+            return {"status": "already", "product_id": existing.product_id,
+                    "diamonds": existing.diamonds}
+        diamonds = IAP_PRODUCTS[req.product_id]
+        session.add(OctilePurchase(
+            purchase_token=token, product_id=req.product_id,
+            order_id=req.order_id[:100], browser_uuid=req.browser_uuid[:100],
+            diamonds=diamonds,
+        ))
+        session.commit()
+        return {"status": "granted", "product_id": req.product_id, "diamonds": diamonds}
     finally:
         session.close()
 
