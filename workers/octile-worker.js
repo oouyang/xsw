@@ -1122,7 +1122,8 @@ async function handleEventSubmission(request, env, ctx) {
       return errorResponse(ctx, 400, "Unknown app_id");
     }
     if (body.app_id === "octile") {
-      if (!["level_start", "level_abandon"].includes(body.event_name)) {
+      if (!["level_start", "level_abandon", "shop_view", "shop_click",
+            "purchase_success", "purchase_fail", "grandfather_claim"].includes(body.event_name)) {
         return errorResponse(ctx, 400, "Unknown event_name");
       }
       const pr = (body.event_props && typeof body.event_props === "object") ? body.event_props : {};
@@ -1134,6 +1135,9 @@ async function handleEventSubmission(request, env, ctx) {
         elapsed_sec: intIn(pr.elapsed_sec, 0, 86400),
         moves: intIn(pr.moves, 0, 100000),
         ota_version: intIn(pr.ota_version, 0, 100000),
+        product_id: ["world_medium","world_hard","world_hell","world_all",
+          "diamonds_300","diamonds_1000","diamonds_3600"].includes(pr.product_id)
+          ? pr.product_id : null,
       };
     }
 
