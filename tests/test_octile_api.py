@@ -2995,7 +2995,7 @@ def test_iap_receipt_grants_once(client, monkeypatch):
     token = uuid.uuid4().hex
     signed_data = _json.dumps({
         "productId": "diamonds_1000", "purchaseToken": token,
-        "packageName": "com.octile.app", "purchaseState": 1,
+        "packageName": "com.octile.app", "purchaseState": 0,
     })
     signature = base64.b64encode(
         key.sign(signed_data.encode(), padding.PKCS1v15(), hashes.SHA1())

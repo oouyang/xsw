@@ -4035,7 +4035,7 @@ def iap_receipt(req: IapReceiptRequest):
     if (not data or data.get("productId") != req.product_id
             or data.get("purchaseToken") != token
             or data.get("packageName") != "com.octile.app"
-            or data.get("purchaseState") != 1):
+            or data.get("purchaseState") != 0):
         logger.warning(
             "iap invalid receipt: verified=%s product=%s signed_product=%s "
             "token_match=%s package=%s state=%s",
