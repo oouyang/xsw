@@ -1264,8 +1264,8 @@ def init_db(db_url: str = None):
 
     _engine = create_engine(
         db_url,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+        connect_args={"check_same_thread": False, "timeout": 30},
+        pool_pre_ping=True,
     )
 
     _SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
