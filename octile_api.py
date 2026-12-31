@@ -104,6 +104,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.sql import text as sql_text
 from sqlalchemy.exc import IntegrityError
 
@@ -1261,11 +1262,18 @@ def init_db(db_url: str = None):
         db_path = get_db_path()
         db_url = f"sqlite:///{db_path}"
 
-    _engine = create_engine(
-        db_url,
-        connect_args={"check_same_thread": False, "timeout": 30},
-        pool_pre_ping=True,
-    )
+    if ":memory:" in db_url:
+        _engine = create_engine(
+            db_url,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+    else:
+        _engine = create_engine(
+            db_url,
+            connect_args={"check_same_thread": False, "timeout": 30},
+            pool_pre_ping=True,
+        )
 
     _SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
 
