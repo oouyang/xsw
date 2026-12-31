@@ -104,7 +104,6 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
-from sqlalchemy.pool import StaticPool
 from sqlalchemy.sql import text as sql_text
 from sqlalchemy.exc import IntegrityError
 
