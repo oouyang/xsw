@@ -949,12 +949,8 @@ class GameScore(OctileBase):
     legacy_score_id = Column(Integer, nullable=True, index=True)
 
     __table_args__ = (
-        Index("idx_game_scores_game_id", "game_id"),
-        Index("idx_game_scores_uuid", "browser_uuid"),
         Index("idx_game_scores_game_uuid", "game_id", "browser_uuid"),
         Index("idx_game_scores_game_score", "game_id", "score_value"),
-        Index("idx_game_scores_userid", "user_id"),
-        Index("idx_game_scores_created", "created_at"),
     )
 
     def __repr__(self):
