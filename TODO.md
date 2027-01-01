@@ -10,4 +10,4 @@
 - [ ] 每週用原備份跑一次還原演練：還原到暫存環境，驗證 DB 能開、筆數對、octile_api 起得來。備份沒還原過等於沒備份
     - 註：備份本身是 xsw 後台的備份，octile 資料寄生其中。演練要確認 octile 的表在備份裡、還原得出來；長期目標是 octile 自己一份備份，不依賴 xsw
 - [ ] worker 白名單退場：octileapp.gitlab.io / mtaleon.github.io 兩個 legacy origin，等舊版 app 抓 version.json 改走 app.octile.eu.cc 的版本普及、舊站流量歸零後刪除；舊站改 redirect 到 app.octile.eu.cc
-- [ ] 確認 OTA 狀態：version.json 停在 2.0.2 / otaVersionCode 28，與現行 2.0.9 不符，是刻意停推還是漏更新
+- [ ] OTA：main 上無法作用，線上 version.json 停在 2.0.2/ota28 與 main 一致；iap-test 已到 2.0.12 (37)，等免費切換（2027-01-05）合併部署後驗證 OTA 真的能推
