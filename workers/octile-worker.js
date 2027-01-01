@@ -213,7 +213,7 @@ export default {
 
     // --- Per-request context (no module-level mutable state) ---
     const reqOrigin = request.headers.get("Origin");
-    const corsOrigin = (reqOrigin && ALLOWED_ORIGINS.has(reqOrigin)) ? reqOrigin : "*";
+    const corsOrigin = (reqOrigin && (ALLOWED_ORIGINS.has(reqOrigin) || /^https:\/\/[a-z0-9-]+\.octile\.eu\.cc$/.test(reqOrigin))) ? reqOrigin : "*";
     const existingUUID = getCookieUUID(request);
     // Fallback for Android/iOS file:// protocol: extract UUID from query string
     const queryUUID = url.searchParams.get("uuid");
@@ -422,7 +422,7 @@ export default {
     }
 
     // Route: /auth/*, /sync/*, /league/* — proxy auth, sync, and league endpoints
-    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/sync/") || url.pathname.startsWith("/league/")) {
+    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/sync/") || url.pathname.startsWith("/league/") || url.pathname.startsWith("/iap/") || url.pathname.startsWith("/grandfather/")) {
       return proxyAuthToBackend(request, env, ctx, url.pathname);
     }
 
@@ -647,9 +647,7 @@ async function handleUnifiedScoreSubmit(request, env, ctx, forceGameId = null, p
     body: payload,
   });
 
-  const response = backendResp.clone();
-  response.headers.set("X-Request-ID", requestId);
-  return finalizeResponse(ctx, response);
+  return finalizeResponse(ctx, backendResp);
 }
 
 // ---------------------------------------------------------------------------
