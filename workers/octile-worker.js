@@ -207,8 +207,7 @@ async function fetchStockPrice(symbols, retryCount = 0) {
     }
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRequest(request, env) {
     const url = new URL(request.url);
 
     // --- Per-request context (no module-level mutable state) ---
@@ -445,6 +444,46 @@ export default {
       status: 404,
       headers: { "Content-Type": "application/json" },
     }), { setCookie: false });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    try {
+      return await handleRequest(request, env);
+    } catch (err) {
+      console.error('[worker] uncaught', err);
+      const url = new URL(request.url);
+      const payload = JSON.stringify({
+        message: String(err && err.message || err),
+        stack: String(err && err.stack || ''),
+        fingerprint: String(err && err.message || err).slice(0, 120) + ' ' + url.pathname,
+        path: url.pathname,
+        method: request.method,
+        origin: request.headers.get('Origin'),
+        time: new Date().toISOString(),
+      });
+      const sendAlert = (async () => {
+        if (!env.WORKER_HMAC_SECRET) return;
+        const ts = Math.floor(Date.now() / 1000).toString();
+        const sig = await hmacSign(payload + ts, env.WORKER_HMAC_SECRET);
+        const origin = env.BACKEND_ORIGIN || 'https://m.taleon.work.gd';
+        await fetch(origin + '/octile/internal/alert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json',
+                     'X-Worker-Signature': sig, 'X-Worker-Timestamp': ts },
+          body: payload,
+        });
+      })().catch(e => console.error('[worker] alert failed', e));
+      if (ctx && ctx.waitUntil) ctx.waitUntil(sendAlert);
+      const reqOrigin = request.headers.get('Origin') || '';
+      const corsOrigin = (ALLOWED_ORIGINS.has(reqOrigin)
+        || /^https:\/\/[a-z0-9-]+\.octile\.eu\.cc$/.test(reqOrigin)) ? reqOrigin : '*';
+      const headers = { 'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': corsOrigin };
+      if (corsOrigin !== '*') headers['Access-Control-Allow-Credentials'] = 'true';
+      return new Response(JSON.stringify({ detail: 'internal error' }),
+                          { status: 500, headers });
+    }
   },
 };
 

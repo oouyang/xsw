@@ -5975,3 +5975,37 @@ Platform: {(req.platform or "unknown")[:200]}
     if result.get("status") == "success":
         return {"status": "ok"}
     return JSONResponse({"detail": "Failed to send feedback"}, status_code=500)
+
+# [STRIPPED 75 bytes]
+# Worker exception alert: worker catches, posts here, we email via SMTP.
+# HMAC-verified with the same scheme as /scores. Throttled per fingerprint.
+# [STRIPPED 75 bytes]
+_alert_last_sent: dict = {}
+
+@octile_router.post("/internal/alert")
+async def worker_alert(request: Request):
+    raw_body = await request.body()
+    if not _verify_worker_signature(request, raw_body):
+        return JSONResponse(status_code=403, content={"detail": "bad signature"})
+    try:
+        data = json.loads(raw_body or b"{}")
+    except Exception:
+        data = {}
+    fingerprint = str(data.get("fingerprint") or data.get("message") or "unknown")[:200]
+    now = _time.time()
+    if now - _alert_last_sent.get(fingerprint, 0) < 3600:
+        return JSONResponse({"ok": True, "throttled": True})
+    _alert_last_sent[fingerprint] = now
+    sender = _get_email_sender()
+    if not sender:
+        return JSONResponse(status_code=503, content={"detail": "email unavailable"})
+    subject = f"[worker] {str(data.get('message') or 'exception')[:80]}"
+    body = (
+        f"path: {data.get('path')}\n"
+        f"method: {data.get('method')}\n"
+        f"origin: {data.get('origin')}\n"
+        f"time: {data.get('time')}\n\n"
+        f"{data.get('stack') or data.get('message') or ''}\n"
+    )
+    result = sender.send_email(OCTILE_FEEDBACK_EMAIL, subject, body)
+    return JSONResponse({"ok": True, "result": str(result)[:200]})
